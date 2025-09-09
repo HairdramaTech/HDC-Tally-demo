@@ -1,22 +1,22 @@
 {
     "database": {
-        "technology": "mssql",
-        "server": "localhost",
-        "port": 0,
-        "ssl": false,
-        "schema": "tallydb",
-        "username": "sa",
-        "password": "admin",
-        "loadmethod": "file"
-    },
+    "technology": "postgres",
+    "server": "aws-1-ap-southeast-1.pooler.supabase.com",
+    "port": 6543,
+    "ssl": true,
+    "schema": "postgres",
+    "username": "postgres.xdxqqsbplbaopcyeaypp",
+    "password": "ZxcvbnmAsdfghjklQwertyuiop1234567890",
+    "loadmethod": "insert"
+},
     "tally": {
-        "definition": "tally-export-config.yaml",
-        "server": "localhost",
-        "port": 9000,
-        "fromdate": "2024-04-01",
-        "todate": "2025-03-31",
-        "sync": "full",
-        "frequency": 0,
-        "company": ""
-    }
+    "definition": "tally-export-config-incremental.yaml",
+    "server": "localhost",
+    "port": 9000,
+    "fromdate": "20250401",
+    "todate": "auto",
+    "sync": "incremental",
+    "frequency": 0,
+    "company": "Test PO"
+}
 }

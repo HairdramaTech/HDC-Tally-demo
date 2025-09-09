@@ -223,6 +223,8 @@ class _database {
         }
         return retval;
     }
+    // Replace your existing bulkLoad function with this one.
+    // Replace your existing bulkLoad function with this one.
     bulkLoad(csvFile, targetTable, lstFieldType) {
         return new Promise(async (resolve, reject) => {
             let sqlQuery = '';
@@ -234,60 +236,86 @@ class _database {
                     let lstLines = txtCSV.split(/\r\n/g);
                     let fieldList = lstLines.shift() || ''; //extract header
                     fieldList = fieldList.replace(/\t/g, ','); //replace tab with comma for header
+                    const expectedColumnCount = fieldList.split(',').length;
                     while (lstLines.length) { //loop until row is found
                         sqlQuery = `insert into ${targetTable} (${fieldList}) values`;
                         let countBatch = 0; //number of rows in batch
-                        //run a loop to keep on appending row to SQL Query values until max allowable size of query is exhausted
-                        while (lstLines.length && (sqlQuery.length + lstLines[0].length + 3 < maxQuerySize) && ++countBatch <= 1000) {
+                        while (lstLines.length && (sqlQuery.length + (lstLines[0] || '').length + 3 < maxQuerySize) && ++countBatch <= 1000) {
                             let activeLine = lstLines.shift() || '';
+                            if (!activeLine)
+                                continue;
                             let lstValues = activeLine.split('\t');
+                            while (lstValues.length < expectedColumnCount) {
+                                lstValues.push('');
+                            }
                             for (let i = 0; i < lstValues.length; i++) {
                                 let targetFieldType = lstFieldType[i];
                                 let targetFieldValue = lstValues[i];
+                                // REPLACE WITH THIS CODE
+                                if (targetFieldValue === 'ñ') {
+                                    // Tally's special character 'ñ' should always be NULL
+                                    lstValues[i] = 'NULL';
+                                    continue;
+                                }
+                                if (targetFieldValue === '') {
+                                    // Handle empty strings based on the field type
+                                    if (targetFieldType === 'text') {
+                                        lstValues[i] = "''"; // Insert an actual empty string for text fields
+                                    }
+                                    else {
+                                        lstValues[i] = 'NULL'; // Insert NULL for empty dates, numbers, etc.
+                                    }
+                                    continue;
+                                }
+                                // This part handles non-empty values
                                 if (targetFieldType == 'text') {
                                     let hasUnicodeText = /[^\u0000-\u007f]/g.test(targetFieldValue);
-                                    targetFieldValue = targetFieldValue.replace(/'/g, '\'\''); //escape single quote
-                                    if (this.config.technology == 'mysql')
-                                        targetFieldValue = targetFieldValue.replace(/\\/g, '\\\\'); //MySQL requires escaping of backslash
-                                    targetFieldValue = `'${targetFieldValue}'`; //enclose value in single quotes for SQL query
-                                    if (hasUnicodeText && this.config.technology == 'mssql')
-                                        targetFieldValue = 'N' + targetFieldValue; //SQL Server requires prefixing quoted text with N if any Unicode character exists in string
+                                    targetFieldValue = targetFieldValue.replace(/'/g, '\'\'');
+                                    if (this.config.technology == 'mysql') {
+                                        targetFieldValue = targetFieldValue.replace(/\\/g, '\\\\');
+                                    }
+                                    targetFieldValue = `'${targetFieldValue}'`;
+                                    if (hasUnicodeText && this.config.technology == 'mssql') {
+                                        targetFieldValue = 'N' + targetFieldValue;
+                                    }
                                     lstValues[i] = targetFieldValue;
                                 }
                                 else if (targetFieldType == 'date') {
-                                    lstValues[i] = targetFieldValue == 'ñ' ? 'NULL' : `'${targetFieldValue}'`;
+                                    lstValues[i] = `'${targetFieldValue}'`;
                                 }
-                                else
-                                    ;
+                                else { // For number, quantity, amount, logical
+                                    lstValues[i] = targetFieldValue;
+                                }
                             }
-                            activeLine = lstValues.join(','); //prepare SQL statement with values separated by comma
-                            sqlQuery += `(${activeLine}),`; //enclose row values into round braces
+                            activeLine = lstValues.join(',');
+                            sqlQuery += `(${activeLine}),`;
                         }
-                        sqlQuery = sqlQuery.substr(0, sqlQuery.length - 1) + ';'; //remove last trailing comma and append colon
+                        if (sqlQuery.endsWith('values')) {
+                            continue;
+                        }
+                        sqlQuery = sqlQuery.slice(0, -1) + ';';
                         rowCount += await this.executeNonQuery(sqlQuery);
                     }
                 }
                 else { //File based loading
-                    //modify file to handle null values for date field
                     if (this.config.technology == 'postgres') {
                         let fileContent = fs.readFileSync(csvFile, 'utf-8');
-                        fileContent = fileContent.replace(/ñ/g, 'ø'); //substitute NULL with placeholder
+                        fileContent = fileContent.replace(/ñ/g, 'ø');
                         fileContent = this.convertCSV(fileContent, lstFieldType);
-                        fileContent = fileContent.replace(/\"ø\"/g, ''); //replace placeholder with nothing along with enclosing double quotes
+                        fileContent = fileContent.replace(/\"ø\"/g, '');
                         fs.writeFileSync(csvFile, '\ufeff' + fileContent);
                     }
                     else if (this.config.technology == 'mysql') {
                         let fileContent = fs.readFileSync(csvFile, 'utf-8');
-                        fileContent = fileContent.replace(/ñ/g, 'ø'); //substitute NULL with placeholder
+                        fileContent = fileContent.replace(/ñ/g, 'ø');
                         fileContent = this.convertCSV(fileContent, lstFieldType, true);
-                        fileContent = fileContent.replace(/\"ø\"/g, 'NULL'); //replace placeholder with nothing along with enclosing double quotes
-                        fs.writeFileSync(csvFile, '\ufeff' + fileContent); //write desired changes to file
+                        fileContent = fileContent.replace(/\"ø\"/g, 'NULL');
+                        fs.writeFileSync(csvFile, '\ufeff' + fileContent);
                     }
-                    else if (this.config.technology == 'mssql') { //SQL Server
+                    else if (this.config.technology == 'mssql') {
                         let fileContent = fs.readFileSync(csvFile, 'utf-8');
-                        fileContent = fileContent.replace(/ñ/g, ''); //substitute NULL with placeholder
-                        //fileContent = fileContent.replace(/\"/g, '""'); //escape double quotes
-                        fs.writeFileSync(csvFile, '\ufeff' + fileContent + '\r\n'); //write desired changes to file
+                        fileContent = fileContent.replace(/ñ/g, '');
+                        fs.writeFileSync(csvFile, '\ufeff' + fileContent + '\r\n');
                     }
                     else
                         ;
@@ -306,8 +334,6 @@ class _database {
                 resolve(rowCount);
             }
             catch (err) {
-                // if (typeof err == 'object')
-                //     err['targetQuery'] = sqlQuery;
                 logger.logError(`database.bulkLoad(${targetTable})`, err);
                 reject(err);
             }

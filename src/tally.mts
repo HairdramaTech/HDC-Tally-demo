@@ -304,6 +304,33 @@ class _tally {
                             }
                         }
 
+                        logger.logMessage('  merging PO closure status');
+                            const mergeQuery = `
+                                UPDATE trn_batch main
+                                SET
+                                    order_preclosure_date = temp.order_preclosure_date,
+                                    order_closure_reason = temp.order_closure_reason,
+                                    order_preclosure_qty = temp.order_preclosure_qty
+                                FROM _trn_inventory_closure_status temp
+                                WHERE main.guid = temp.guid AND main.item = temp.item;
+                            `;
+                            await database.executeNonQuery(mergeQuery);
+                            await database.executeNonQuery('TRUNCATE TABLE _trn_inventory_closure_status;');
+
+                        logger.logMessage('  updating last alter id in config table');
+
+                        const updateMasterIdQuery = `
+                            INSERT INTO config (name, value) VALUES ('Last AlterID Master', '${lastAlterIdMasterTally}')
+                            ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value;
+                        `;
+                        await database.executeNonQuery(updateMasterIdQuery);
+
+                        const updateTransactionIdQuery = `
+                            INSERT INTO config (name, value) VALUES ('Last AlterID Transaction', '${lastAlterIdTransactionTally}')
+                            ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value;
+                        `;
+                        await database.executeNonQuery(updateTransactionIdQuery);
+
                         //erase rows for all the temporary calculation tables
                         await database.executeNonQuery('truncate table _diff ;');
                         await database.executeNonQuery('truncate table _delete ;');
@@ -596,8 +623,18 @@ class _tally {
 
                     //clear config table of database and insert active company info to config table
                     if (/^(mssql|mysql|postgres)$/g.test(database.config.technology)) {
-                        await database.executeNonQuery('truncate table config;');
-                        await database.executeNonQuery(`insert into config(name,value) values('Update Timestamp','${new Date().toLocaleString()}'),('Company Name','${companyName}'),('Period From','${this.config.fromdate}'),('Period To','${this.config.todate}'),('Last AlterID Master','${altIdMaster}'),('Last AlterID Transaction','${altIdTransaction}');`);
+                        // REPLACE WITH THIS CODE (uncommented and improved)
+                    const query = `
+                        INSERT INTO config (name, value) VALUES
+                        ('Update Timestamp', '${new Date().toLocaleString()}'),
+                        ('Company Name', '${companyName.replace(/'/g, "''")}'),
+                        ('Period From', '${this.config.fromdate}'),
+                        ('Period To', '${this.config.todate}'),
+                        ('Last AlterID Master', '${altIdMaster}'),
+                        ('Last AlterID Transaction', '${altIdTransaction}')
+                        ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value;
+                    `;
+                    await database.executeNonQuery(query);
                     }
                     else if(/^(csv|bigquery)$/g.test(database.config.technology)) {
                         let csvContent = `name,value\r\nUpdate Timestamp,${new Date().toLocaleString().replace(',', '')}\r\nCompany Name,${companyName}\r\nPeriod From,${this.config.fromdate}\r\nPeriod To,${this.config.todate}\r\Last AlterID nMaster,${altIdMaster}\r\Last AlterID nTransaction,${altIdTransaction}`;

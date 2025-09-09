@@ -27,7 +27,7 @@ create table mst_group
  alterid int not null default 0,
  name varchar(1024) not null default '',
  parent varchar(1024) not null default '',
- _parent varchar(64) not null default '',
+ _parent varchar(1024) not null default '',
  primary_group varchar(1024) not null default '',
  is_revenue smallint,
  is_deemedpositive smallint,
@@ -42,10 +42,10 @@ create table mst_ledger
  alterid int not null default 0,
  name varchar(1024) not null default '',
  parent varchar(1024) not null default '',
- _parent varchar(64) not null default '',
- alias varchar(256) not null default '',
- description varchar(64) not null default '',
- notes varchar(64) not null default '',
+ _parent varchar(1024) not null default '',
+ alias varchar(1024) not null default '',
+ description varchar(1024) not null default '',
+ notes varchar(1024) not null default '',
  is_revenue smallint,
  is_deemedpositive smallint,
  opening_balance decimal(17,2) default 0,
@@ -101,7 +101,7 @@ create table mst_godown
  alterid int not null default 0,
  name varchar(1024) not null default '',
  parent varchar(1024) not null default '',
- _parent varchar(64) not null default '',
+ _parent varchar(1024) not null default '',
  address varchar(1024) not null default ''
 );
 
@@ -111,7 +111,7 @@ create table mst_stock_group
  alterid int not null default 0,
  name varchar(1024) not null default '',
  parent varchar(1024) not null default '',
- _parent varchar(64) not null default ''
+ _parent varchar(1024) not null default ''
 );
 
 create table mst_stock_item
@@ -120,11 +120,11 @@ create table mst_stock_item
  alterid int not null default 0,
  name varchar(1024) not null default '',
  parent varchar(1024) not null default '',
- _parent varchar(64) not null default '',
- alias varchar(256) not null default '',
- description varchar(64) not null default '',
- notes varchar(64) not null default '',
- part_number varchar(256) not null default '',
+ _parent varchar(1024) not null default '',
+ alias varchar(1024) not null default '',
+ description varchar(1024) not null default '',
+ notes varchar(1024) not null default '',
+ part_number varchar(1024) not null default '',
  uom varchar(32) not null default '',
  _uom varchar(64) not null default '',
  alternate_uom varchar(32) not null default '',
@@ -139,7 +139,7 @@ create table mst_stock_item
  costing_method varchar(32) not null default '',
  gst_type_of_supply varchar(32) default '',
  gst_hsn_code varchar(64) default '',
- gst_hsn_description varchar(256) default '',
+ gst_hsn_description varchar(1024) default '',
  gst_rate int default 0,
  gst_taxability varchar(32) default ''
 );
@@ -226,7 +226,7 @@ create table mst_gst_effective_rate
  item varchar(1024) not null default '',
  _item varchar(64) not null default '',
  applicable_from date,
- hsn_description varchar(256) not null default '',
+ hsn_description varchar(1024) not null default '',
  hsn_code varchar(64) not null default '',
  rate decimal(9,4) default 0,
  is_rcm_applicable smallint,
@@ -450,3 +450,24 @@ create table trn_attendance
  time_value decimal(17,2) not null default 0,
  type_value decimal(17,2) not null default 0
 );
+
+CREATE TABLE _trn_inventory_closure_status (
+    guid VARCHAR(64),
+    item VARCHAR(1024),
+    order_preclosure_date DATE,
+    order_closure_reason VARCHAR(256),
+    order_preclosure_qty DECIMAL(15,4)
+);
+
+ALTER TABLE trn_batch
+ADD COLUMN order_number VARCHAR(256),
+ADD COLUMN order_duedate DATE;
+
+ALTER TABLE trn_batch
+ADD COLUMN order_preclosure_date DATE,
+ADD COLUMN order_closure_reason VARCHAR(256),
+ADD COLUMN order_preclosure_qty DECIMAL(15,4);
+
+ALTER TABLE trn_inventory
+DROP COLUMN order_number,
+DROP COLUMN order_duedate;
